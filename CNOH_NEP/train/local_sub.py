@@ -1,0 +1,194 @@
+import os
+import time
+import subprocess
+import numpy as np
+from pathlib import Path
+from threading import Thread, Lock
+import signal
+from abc import ABC, abstractmethod
+
+
+def is_process_finished(pid):
+    """
+    检查指定PID的进程是否已经结束
+    
+    参数:
+        pid (int): 进程ID
+        
+    返回:
+        bool: True表示进程已结束,False表示仍在运行
+    """
+    try:
+        # WNOHANG表示非阻塞检查，如果进程还在运行立即返回
+        # 如果进程已结束，返回(pid, status)
+        # 如果进程还在运行，返回(0, 0)
+        result = os.waitpid(pid, os.WNOHANG)
+        return result != (0, 0)
+    except ChildProcessError:
+        # 如果进程不存在（已经结束或被回收）
+        return True
+    except ProcessLookupError:
+        # 进程不存在
+        return True
+
+
+def calculate_averages(file_path, interval=100, convergence_threshold=0.005, min_intervals=10):
+    """
+    读取文件并计算每隔指定行数的第二个数据的平均值
+    同时判断平均值是否收敛
+    
+    参数:
+        file_path (str): 文件路径
+        interval (int): 计算平均值的间隔行数,默认为100行
+        convergence_threshold (float): 收敛判断阈值
+        min_intervals (int): 至少需要多少个间隔才开始判断收敛
+        
+    返回:
+        tuple: (平均值列表, 是否收敛)
+    """
+    second_column = []  # 存储所有第二个数据
+    averages = []       # 存储每个间隔的平均值
+    line_count = 0      # 当前行计数器
+    converged = False   # 收敛标志
+    
+    with open(file_path, 'r') as file:
+        for line in file:
+            # 跳过空行
+            if not line.strip():
+                continue
+                
+            # 分割行数据
+            parts = line.split()
+            if len(parts) >= 2:  # 确保至少有2列数据
+                try:
+                    value = float(parts[1])  # 提取第二个数据
+                    second_column.append(value)
+                    line_count += 1
+                    
+                    # 每完整间隔行数计算一次平均值
+                    if line_count % interval == 0:
+                        start_idx = line_count - interval
+                        current_values = second_column[start_idx:line_count]
+                        avg = np.mean(current_values)
+                        averages.append(avg)
+                        
+                        # 判断收敛性(至少需要min_intervals个间隔)
+                        if len(averages) >= min_intervals:
+                            recent_avgs = averages[-min_intervals:]
+                            max_diff = max(abs(recent_avgs[i]-recent_avgs[i-1]) 
+                                         for i in range(1, len(recent_avgs)))
+                            
+                            if max_diff < convergence_threshold:
+                                converged = True
+                                print(f"收敛于行 {line_count}: 最近{min_intervals}个平均值变化 < {convergence_threshold}")
+                                break
+                            
+                        print(f"行 {start_idx+1}-{line_count}: 平均值 = {avg:.5f}")
+                except ValueError:
+                    print(f"警告: 无法解析行 {line_count+1} 的第二个数据")
+    
+    return averages, converged
+
+
+class Monitor(ABC):
+    """监控器基类，用于单个任务的监控"""
+    
+    def __init__(self, folder, cmd, **kwargs):
+        self.folder = folder
+        self.cmd = cmd
+        self.process = None
+        self.lock = Lock()
+        self.stop_flag = False
+    
+    @abstractmethod
+    def run_task(self):
+        """运行任务的抽象方法，子类必须实现"""
+        pass
+    
+    @abstractmethod
+    def stop_task(self):
+        """停止任务的抽象方法，子类必须实现"""
+        pass
+    
+    @abstractmethod
+    def monitor_condition(self):
+        """监控条件的抽象方法，子类必须实现"""
+        pass
+    
+    def start(self):
+        """启动监控"""
+        if not Path(self.folder).exists():
+            print(f"错误：文件夹 {self.folder} 不存在")
+            return
+        
+        # 启动任务
+        self.run_task()
+        
+        # 启动监控
+        self.monitor_condition()
+        
+        print("监控任务已完成")
+
+
+class NEPMonitor(Monitor):
+    """NEP任务监控器"""
+    
+    def __init__(self, folder, cmd, check_interval=100, convergence_threshold=0.005, 
+                 min_intervals=10, check_time=1200):
+        super().__init__(folder, cmd)
+        self.check_interval = check_interval
+        self.convergence_threshold = convergence_threshold
+        self.min_intervals = min_intervals
+        self.check_time = check_time
+    
+    def run_task(self):
+        """运行NEP任务"""
+        folder_path = Path(self.folder)
+        task_cmd = f"cd {folder_path} && {self.cmd}"
+        
+        with self.lock:
+            self.process = subprocess.Popen(
+                task_cmd,
+                shell=True,
+                preexec_fn=os.setsid,  # 创建新进程组，便于终止整个进程树
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE
+            )
+        print(f"在 {self.folder} 中启动NEP (PID: {self.process.pid})")
+    
+    def stop_task(self):
+        """终止NEP任务"""
+        with self.lock:
+            if self.process and self.process.poll() is None:
+                # 终止整个进程组
+                os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
+                print(f"{self.folder} NEP任务已终止")
+            self.stop_flag = True
+    
+    def monitor_condition(self):
+        """监控NEP任务的loss文件"""
+        loss_out = Path(self.folder) / "loss.out"
+        
+        while not self.stop_flag:
+            time.sleep(self.check_time)
+            
+            if is_process_finished(self.process.pid):
+                print(f"进程 {self.process.pid} 已结束")
+                self.stop_flag = True
+            else:
+                print(f"进程 {self.process.pid} 仍在运行")
+                
+                if not loss_out.exists():
+                    continue
+                
+                averages, is_converged = calculate_averages(
+                    loss_out, 
+                    interval=self.check_interval,
+                    convergence_threshold=self.convergence_threshold,
+                    min_intervals=self.min_intervals
+                )
+
+                if is_converged:
+                    print(f"{self.folder} loss达到收敛,终止任务...")
+                    self.stop_task()
+                    self.stop_flag = True
