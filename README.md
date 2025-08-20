@@ -1,2 +1,2 @@
 # CNOH_NEP
-The NEP of CHON
+The NEP of CNOH
