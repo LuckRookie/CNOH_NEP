@@ -1,2 +1,2 @@
-# CHON_NEP
+# CNOH_NEP
 The NEP of CHON
