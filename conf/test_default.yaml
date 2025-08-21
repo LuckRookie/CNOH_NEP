@@ -1,7 +1,7 @@
 nepin:
   type: [[C, N, O, H]]
   version: [4]
-  cutoff: [[8, 4], [12, 4]]
+  cutoff: [[8, 4], [10, 5]]
   n_max: [[4, 4]]
   basis_size: [[8, 8]]
   l_max: [[4, 2, 0]]
@@ -24,7 +24,7 @@ monitor_message:
   min_intervals: 10
   check_time: 1000000
 
-nep_cmd: "NEP"
+nep_cmd: "module load gpumd/4.2 && nep"
 
 train_data_path: "./train_data"
 

@@ -112,7 +112,7 @@ def main(cfg: omegaconf.DictConfig):
     base_path = Path.cwd()
     created_dirs = []
     
-    for train_mess in all_configs:
+    for i,train_mess in enumerate(all_configs,1):
         # 创建文件夹名称
         dir_name = f"train_test_{i:03d}"  # 格式化为3位数，如 config_001
         dir_path = base_path / dir_name
@@ -127,7 +127,7 @@ def main(cfg: omegaconf.DictConfig):
         print(f"在 {dir_path} 中创建了 nep.in, train.xyz, test.xyz 文件")
         created_dirs.append(dir_path)
 
-    nepcmds = [cfg.nepcmd for _ in range(len(created_dirs))]
+    nepcmds = [cfg.nep_cmd for _ in range(len(created_dirs))]
     train_nep(created_dirs, nepcmds, cfg.monitor_message, cfg.gpu_check)
 
 

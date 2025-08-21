@@ -64,8 +64,7 @@ def train_nep(folders, nep_cmds, monitor_message, gpu_check):
         tasks.append(
             GPUTask(
                 id=folder,
-                func=monitor.start(),
-                requirements={"min_memory": 4000},
+                func=monitor.start,
                 callback=None
             )
         )
@@ -118,7 +117,7 @@ def prep_nep_in(nep_in_path=None, train_mes=None, out_path="./"):
         f"population    {train_mes.population}",
         f"generation    {train_mes.generation}"
         ]
-        with open(out_path / 'nep.in') as f:
+        with open(out_path / 'nep.in', 'w') as f:
             for line in lines:
                 f.write(line + '\n')
 
@@ -142,7 +141,7 @@ def prep_nep_in(nep_in_path=None, train_mes=None, out_path="./"):
         "population    50        # default",
         "generation    500000    # default"
         ]
-        with open(out_path / 'nep.in') as f:
+        with open(out_path / 'nep.in', 'w') as f:
             for line in lines:
                 f.write(line + '\n')
         

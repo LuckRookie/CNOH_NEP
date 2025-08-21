@@ -1,6 +1,7 @@
 import os
 import time
 import subprocess
+from tkinter.constants import FALSE
 import numpy as np
 from pathlib import Path
 from threading import Thread, Lock
@@ -8,7 +9,7 @@ import signal
 from abc import ABC, abstractmethod
 
 
-def is_process_finished(pid):
+def is_process_finished(pid: int):
     """
     检查指定PID的进程是否已经结束
     
@@ -19,16 +20,17 @@ def is_process_finished(pid):
         bool: True表示进程已结束,False表示仍在运行
     """
     try:
-        # WNOHANG表示非阻塞检查，如果进程还在运行立即返回
-        # 如果进程已结束，返回(pid, status)
-        # 如果进程还在运行，返回(0, 0)
-        result = os.waitpid(pid, os.WNOHANG)
-        return result != (0, 0)
-    except ChildProcessError:
-        # 如果进程不存在（已经结束或被回收）
-        return True
-    except ProcessLookupError:
-        # 进程不存在
+        os.kill(pid, 0)  # 发送信号0，不实际终止进程
+        print(f"进程 {pid} 存在")
+        
+        # 使用 ps 命令获取详细信息
+        result = os.popen(f"ps -p {pid} -o pid,stat,comm,%cpu,%mem,args").read()
+        print("进程信息:")
+        print(result)
+        return False
+        
+    except OSError:
+        print(f"进程 {pid} 不存在")
         return True
 
 
@@ -144,16 +146,21 @@ class NEPMonitor(Monitor):
     def run_task(self):
         """运行NEP任务"""
         folder_path = Path(self.folder)
-        task_cmd = f"cd {folder_path} && {self.cmd}"
         
+        output_file = folder_path / "nep_output.log"
+        error_file = folder_path / "nep_error.log"
+        task_cmd = f"cd {folder_path} && {self.cmd} > {output_file} 2> {error_file}"
+        print(task_cmd)
         with self.lock:
-            self.process = subprocess.Popen(
-                task_cmd,
-                shell=True,
-                preexec_fn=os.setsid,  # 创建新进程组，便于终止整个进程树
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
-            )
+            with open(output_file, 'w', encoding='utf-8') as out_f, open(error_file, 'w', encoding='utf-8') as err_f:
+                self.process = subprocess.Popen(
+                    task_cmd,
+                    shell=True,
+                    executable='/bin/bash',
+                    preexec_fn=os.setsid,  # 创建新进程组，便于终止整个进程树
+                    stdout=out_f,
+                    stderr=err_f
+                )
         print(f"在 {self.folder} 中启动NEP (PID: {self.process.pid})")
     
     def stop_task(self):

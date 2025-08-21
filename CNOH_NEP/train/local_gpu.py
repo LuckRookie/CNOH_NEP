@@ -9,8 +9,6 @@ import multiprocessing as mp
 import signal
 import numpy as np
 from functools import partial
-
-# GPU监控函数保持不变
 def get_gpu_usage() -> List[Dict]:
     """
     获取当前GPU使用情况
@@ -80,6 +78,7 @@ class GPUTaskScheduler:
         self.is_running = False
         self.thread = None
         self.process_pool = {}  # 存储进程对象
+        self.finished_tasks = []
         
     def add_task(self, task: GPUTask):
         """添加任务到队列"""
@@ -89,9 +88,10 @@ class GPUTaskScheduler:
     def start(self):
         """启动调度器"""
         self.is_running = True
-        self.thread = threading.Thread(target=self._scheduler_loop)
-        self.thread.daemon = True
-        self.thread.start()
+        #self.thread = threading.Thread(target=self._scheduler_loop)
+        #self.thread.daemon = True
+        #self.thread.start()
+        self.scheduler_loop()
         print("GPU任务调度器已启动")
         
     def stop(self):
@@ -101,16 +101,18 @@ class GPUTaskScheduler:
             self.thread.join(timeout=10)
         print("GPU任务调度器已停止")
         
-    def _scheduler_loop(self):
+    def scheduler_loop(self):
+        task_num = self.task_queue.qsize()
         """调度器主循环"""
         while self.is_running:
             try:
                 # 检查GPU状态
+                self._check_running_tasks()
                 gpus = get_gpu_usage()
-                
                 # 查找可用GPU
                 available_gpus = self._find_available_gpus(gpus)
-                
+                # 检查运行中的任务状态
+
                 # 如果有可用GPU和等待的任务，分配任务
                 while available_gpus and not self.task_queue.empty():
                     task = self.task_queue.get()
@@ -126,12 +128,15 @@ class GPUTaskScheduler:
                         self.task_queue.put(task)
                         print(f"任务 {task.id} 在GPU {gpu_id} 上启动失败")
                 
-                # 检查运行中的任务状态
-                self._check_running_tasks()
+                
+                
                 
             except Exception as e:
                 print(f"调度器循环出错: {e}")
-                
+            
+            if self.task_queue.empty() and len(self.finished_tasks) == task_num:
+                self.is_running = False
+                break
             # 等待下一次检查
             time.sleep(self.check_interval)
     
@@ -142,6 +147,7 @@ class GPUTaskScheduler:
         for gpu in gpus:
             # 检查GPU是否已被占用
             if gpu["index"] in self.running_tasks:
+                print(f"GPU {gpu['index']} 已被占用")
                 continue
                 
             # 检查GPU使用率是否低于阈值
@@ -207,6 +213,7 @@ class GPUTaskScheduler:
                 # 检查进程是否已完成
                 if not task.process.is_alive():
                     completed_tasks.append((gpu_id, task))
+                    self.finished_tasks.append((gpu_id, task))
         
         # 处理已完成的任务
         for gpu_id, task in completed_tasks:
@@ -230,8 +237,3 @@ class GPUTaskScheduler:
                     task.callback(task, return_code)
                 except Exception as e:
                     print(f"执行任务 {task.id} 的回调函数时出错: {e}")
-    
-    def wait_all(self):
-        """等待所有任务完成"""
-        while not self.task_queue.empty() or self.running_tasks:
-            time.sleep(10)
