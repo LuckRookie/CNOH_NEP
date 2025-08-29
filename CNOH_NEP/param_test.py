@@ -2,7 +2,7 @@ import itertools
 import hydra
 import omegaconf
 from omegaconf import ListConfig
-from CNOH_NEP.common import CNOHNEEP_PROJECT_ROOT
+from CNOH_NEP.common import CNOHNEP_PROJECT_ROOT
 import itertools
 from collections.abc import Iterable
 import copy
@@ -102,7 +102,7 @@ def explode_config(nepin):
 
 @hydra.main(
     version_base="1.1",
-    config_path=str(CNOHNEEP_PROJECT_ROOT / "conf"),
+    config_path=str(CNOHNEP_PROJECT_ROOT / "conf"),
     config_name="test_default",
 )
 def main(cfg: omegaconf.DictConfig):

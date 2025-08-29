@@ -9,6 +9,7 @@ import multiprocessing as mp
 import signal
 import numpy as np
 from functools import partial
+
 def get_gpu_usage() -> List[Dict]:
     """
     获取当前GPU使用情况
@@ -51,7 +52,6 @@ def get_gpu_usage() -> List[Dict]:
         print(f"获取GPU信息失败: {e}")
         return []
 
-
 @dataclass
 class GPUTask:
     """GPU任务数据结构"""
@@ -76,9 +76,14 @@ class GPUTaskScheduler:
         self.check_interval = check_interval
         self.lock = threading.Lock()
         self.is_running = False
-        self.thread = None
         self.process_pool = {}  # 存储进程对象
         self.finished_tasks = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.stop()
         
     def add_task(self, task: GPUTask):
         """添加任务到队列"""
@@ -88,17 +93,15 @@ class GPUTaskScheduler:
     def start(self):
         """启动调度器"""
         self.is_running = True
-        #self.thread = threading.Thread(target=self._scheduler_loop)
-        #self.thread.daemon = True
-        #self.thread.start()
         self.scheduler_loop()
         print("GPU任务调度器已启动")
         
     def stop(self):
         """停止调度器"""
         self.is_running = False
-        if self.thread:
-            self.thread.join(timeout=10)
+        for process_pid in self.process_pool.keys():
+            os.kill(process_pid, signal.SIGTERM)
+            print(f"已终止进程 {process_pid}")
         print("GPU任务调度器已停止")
         
     def scheduler_loop(self):

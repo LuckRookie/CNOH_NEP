@@ -1,7 +1,7 @@
 nepin:
   type: [[C, N, O, H]]
   version: [4]
-  cutoff: [[8, 4], [10, 5]]
+  cutoff: [[8, 4]]
   n_max: [[4, 4]]
   basis_size: [[8, 8]]
   l_max: [[4, 2, 0]]
@@ -9,17 +9,17 @@ nepin:
   lambda_e: [1.0]
   lambda_f: [1.0]
   lambda_v: [0.1]
-  batch: [1000]
+  batch: [5000]
   population: [50]
-  generation: [100000]
+  generation: [500000]
 
 gpu_check:
   gpu_util: 60
-  memory_free: 12000
+  memory_free: 18000
   temperature: 90
 
 monitor_message:
-  check_interval: 100
+  check_interval: 20
   convergence_threshold: 1e-6
   min_intervals: 10
   check_time: 1000000
@@ -29,4 +29,3 @@ nep_cmd: "module load gpumd/4.2 && nep"
 train_data_path: "./train_data"
 
 test_data_path: "./test_data"
-

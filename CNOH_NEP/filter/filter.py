@@ -1,7 +1,8 @@
 from CNOH_NEP.prop.nep_prop import get_forces
+import numpy as np
 from ase.io import write
 from pynep.io import load_nep, dump_nep
-from tools import get_B_projections, get_active_set
+from CNOH_NEP.filter.tools import get_B_projections, get_active_set
 
 
 def fil_mask(all_atoms,mask):
@@ -11,38 +12,7 @@ def fil_mask(all_atoms,mask):
             new_atoms_list.append(all_atoms[i])
     return new_atoms_list
 
-def filter_atoms(all_atoms, model_paths, configs):
-    """
-    Filter atoms based on a custom function.
-
-    Parameters:
-    all_atoms (list of ase.Atoms): The atomic structures to filter.
-    filter_func (callable): A function that takes an ase.Atoms object and returns True if the atom should be kept, False otherwise.
-
-    Returns:
-    ase.Atoms: A new list of atomic structures with only the atoms that pass the filter.
-    """
-    # Create a mask of atoms that pass the filter
-    if configs.filter_func == "model_devi":
-        mask = [ff_model_d(atoms, model_paths, configs) for atoms in all_atoms]
-    elif configs.filter_func == "d_opt":
-        mask = [ff_d_opt(atoms, model_paths, configs) for atoms in all_atoms]
-    else:
-        raise ValueError("filter_func must be 'model_devi' or 'd_opt'")
-
-    # Create a new atomic structure with only the atoms that pass the filter
-    filtered_atoms = fil_mask(all_atoms,mask)
-
-    return filtered_atoms
-
-def ff_model_d(atoms, model_paths, configs):
-    max_devi_f, avg_devi_f, atom_devi = calculate_f_devi(atoms, model_paths)
-    if configs.min_devi_f < max_devi_f < configs.max_devi_f:
-        return True
-    else:
-        return False
-
-def calculate_f_devi(atoms: Atoms, models: list) -> tuple:
+def calculate_f_devi(atoms, models: list) -> tuple:
     """
     计算4个模型对给定ASE Atoms对象的力偏差(f_devi)
     
@@ -96,7 +66,13 @@ def calculate_f_devi(atoms: Atoms, models: list) -> tuple:
     avg_devi_f = np.mean(atom_devi)
     
     return max_devi_f, avg_devi_f, atom_devi
-    
+
+def ff_model_d(atoms, model_paths, configs):
+    max_devi_f, avg_devi_f, atom_devi = calculate_f_devi(atoms, model_paths)
+    if configs.min_devi_f < max_devi_f < configs.max_devi_f:
+        return True
+    else:
+        return False
 
 def ff_d_opt(nep_file,traj,write_xyz=False):
     '''
@@ -116,3 +92,27 @@ def ff_d_opt(nep_file,traj,write_xyz=False):
         except:
             write("active_set.xyz", out_traj)
     return out_traj
+
+def filter_atoms(all_atoms, model_paths, configs):
+    """
+    Filter atoms based on a custom function.
+
+    Parameters:
+    all_atoms (list of ase.Atoms): The atomic structures to filter.
+    filter_func (callable): A function that takes an ase.Atoms object and returns True if the atom should be kept, False otherwise.
+
+    Returns:
+    ase.Atoms: A new list of atomic structures with only the atoms that pass the filter.
+    """
+    # Create a mask of atoms that pass the filter
+    if configs.filter_func == "model_devi":
+        mask = [ff_model_d(atoms, model_paths, configs) for atoms in all_atoms]
+        filtered_atoms = fil_mask(all_atoms,mask)
+    elif configs.filter_func == "d_opt":
+        filtered_atoms = ff_d_opt(model_paths[0],all_atoms,write_xyz=False) 
+    else:
+        raise ValueError("filter_func must be 'model_devi' or 'd_opt'")
+
+
+    return filtered_atoms
+

@@ -1,8 +1,8 @@
 import numpy as np
 from tqdm import tqdm
 from pynep.calculate import NEP
-from asi_io import save_asi, load_asi
-from maxvol import calculate_maxvol, find_inverse
+from CNOH_NEP.filter.asi_io import save_asi, load_asi
+from CNOH_NEP.filter.maxvol import calculate_maxvol, find_inverse
 
 
 def get_gamma(traj, nep_file, asi_file):

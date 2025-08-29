@@ -28,9 +28,9 @@ def get_env(env_name: str, default: Optional[str] = None) -> str:
 
     return env_value
 
-CNOHNEEP_PROJECT_ROOT: Path = Path(get_env("CNOHNEEP_PROJECT_ROOT"))
+CNOHNEP_PROJECT_ROOT: Path = Path(get_env("CNOHNEP_PROJECT_ROOT"))
 assert (
-    CNOHNEEP_PROJECT_ROOT.exists()
+    CNOHNEP_PROJECT_ROOT.exists()
 ), "You must configure the MOLSABC_PROJECT_ROOT environment variable in a .env file!"
 
 

@@ -2,7 +2,7 @@ import os
 import hydra
 import omegaconf
 import numpy as np
-from CNOH_NEP.common import CNOHNEEP_PROJECT_ROOT
+from CNOH_NEP.common import CNOHNEP_PROJECT_ROOT
 
 
 @hydra.main(

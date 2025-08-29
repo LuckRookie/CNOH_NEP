@@ -48,36 +48,37 @@ def copy_file(source_path,out_path=None):
     return None
 
 def train_nep(folders, nep_cmds, monitor_message, gpu_check):
-    scheduler = GPUTaskScheduler(gpu_check, check_interval=30)
-    tasks=[]
+    with GPUTaskScheduler(gpu_check, check_interval=30) as scheduler:
 
-    for folder, nep_cmd in zip(folders, nep_cmds):
+        tasks=[]
 
-        monitor = NEPMonitor(
-            folder, 
-            nep_cmd, 
-            monitor_message.check_interval, 
-            monitor_message.convergence_threshold, 
-            monitor_message.min_intervals, 
-            monitor_message.check_time
-        )
-        tasks.append(
-            GPUTask(
-                id=folder,
-                func=monitor.start,
-                callback=None
+        for folder, nep_cmd in zip(folders, nep_cmds):
+
+            monitor = NEPMonitor(
+                folder, 
+                nep_cmd, 
+                monitor_message.check_interval, 
+                monitor_message.convergence_threshold, 
+                monitor_message.min_intervals, 
+                monitor_message.check_time
             )
-        )
+            tasks.append(
+                GPUTask(
+                    id=folder,
+                    func=monitor.start,
+                    callback=None
+                )
+            )
 
-    for task in tasks:
-        scheduler.add_task(task)
+        for task in tasks:
+            scheduler.add_task(task)
 
-    # 启动调度器
-    scheduler.start()
+        # 启动调度器
+        scheduler.start()
 
-    # 等待所有任务完成
-    scheduler.wait_all()
-    print("所有任务已完成")
+        # 等待所有任务完成
+        scheduler.wait_all()
+        print("所有任务已完成")
     
 def prep_train_data(data_path, format="xyz", out_path=Path.cwd()):
     data_path = Path(data_path)

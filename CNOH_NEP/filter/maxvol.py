@@ -16,9 +16,9 @@ def calculate_maxvol(
     n_refinement=10,
 ):
     if mode == "GPU":
-        from maxvol_gpu import maxvol
+        from CNOH_NEP.filter.maxvol_gpu import maxvol
     elif mode == "CPU":
-        from maxvol_cpu import maxvol
+        from CNOH_NEP.filter.maxvol_cpu import maxvol
     else:
         raise Exception("mode should be CPU or GPU.")
 
