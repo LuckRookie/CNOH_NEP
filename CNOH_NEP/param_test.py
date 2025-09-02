@@ -10,6 +10,7 @@ import attr
 from pathlib import Path
 import shutil
 from CNOH_NEP.train.nep_train import prep_nep_in,prep_train_data,prep_test_data,train_nep
+from CNOH_NEP.common import print_with_time
 
 @attr.s
 class train_mess:
@@ -118,13 +119,13 @@ def main(cfg: omegaconf.DictConfig):
         dir_path = base_path / dir_name
 
         dir_path.mkdir(parents=True, exist_ok=False)
-        print(f"创建文件夹: {dir_path}")
+        print_with_time(f"创建文件夹: {dir_path}")
         
         prep_nep_in(train_mes=train_mess, out_path=dir_path)
         prep_train_data(data_path=cfg.train_data_path, format="xyz", out_path=dir_path)
         prep_test_data(data_path=cfg.test_data_path, format="xyz", out_path=dir_path)
 
-        print(f"在 {dir_path} 中创建了 nep.in, train.xyz, test.xyz 文件")
+        print_with_time(f"在 {dir_path} 中创建了 nep.in, train.xyz, test.xyz 文件")
         created_dirs.append(dir_path)
 
     nepcmds = [cfg.nep_cmd for _ in range(len(created_dirs))]

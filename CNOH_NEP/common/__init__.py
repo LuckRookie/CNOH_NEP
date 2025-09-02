@@ -1,6 +1,11 @@
 import os
 from pathlib import Path
 from typing import Optional
+import datetime
+
+def print_with_time(*args, **kwargs):
+    current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[{current_time}]", *args, **kwargs)
 
 def get_env(env_name: str, default: Optional[str] = None) -> str:
     """

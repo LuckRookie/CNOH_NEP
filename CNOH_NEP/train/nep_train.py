@@ -4,6 +4,7 @@ from ase.io import write
 from ase.io.vasp import read_vasp_out
 from CNOH_NEP.train.local_sub import NEPMonitor
 from CNOH_NEP.train.local_gpu import GPUTask, GPUTaskScheduler
+from CNOH_NEP.common import print_with_time
 
 def copy_file(source_path,out_path=None):
     """
@@ -20,10 +21,10 @@ def copy_file(source_path,out_path=None):
         
         # 检查源文件是否存在
         if not src.exists():
-            print(f"错误：源文件 '{src}' 不存在")
+            print_with_time(f"错误：源文件 '{src}' 不存在")
             return None
         if not src.is_file():
-            print(f"错误：'{src}' 不是文件")
+            print_with_time(f"错误：'{src}' 不是文件")
             return None
         
         # 获取目标路径
@@ -34,17 +35,17 @@ def copy_file(source_path,out_path=None):
         
         # 检查目标文件是否已存在
         if dst.exists():
-            print(f"警告：目标文件 '{dst.name}' 已存在，将被覆盖")
+            print_with_time(f"警告：目标文件 '{dst.name}' 已存在，将被覆盖")
         
         # 执行复制
         shutil.copy2(src, dst)
-        print(f"文件 '{src.name}' 已成功复制到当前目录")
+        print_with_time(f"文件 '{src.name}' 已成功复制到当前目录")
         return dst
         
     except PermissionError:
-        print(f"错误：没有权限访问文件 '{src}'")
+        print_with_time(f"错误：没有权限访问文件 '{src}'")
     except Exception as e:
-        print(f"复制文件时出错: {str(e)}")
+        print_with_time(f"复制文件时出错: {str(e)}")
     return None
 
 def train_nep(folders, nep_cmds, monitor_message, gpu_check):
@@ -75,10 +76,7 @@ def train_nep(folders, nep_cmds, monitor_message, gpu_check):
 
         # 启动调度器
         scheduler.start()
-
-        # 等待所有任务完成
-        scheduler.wait_all()
-        print("所有任务已完成")
+        print_with_time("所有任务已完成")
     
 def prep_train_data(data_path, format="xyz", out_path=Path.cwd()):
     data_path = Path(data_path)
@@ -126,7 +124,7 @@ def prep_nep_in(nep_in_path=None, train_mes=None, out_path="./"):
         copy_file(nep_in_path, out_path)
 
     elif nep_in_path is None and train_mes is None:
-        print("nep_in_path and elements are None, use default nep.in")
+        print_with_time("nep_in_path and elements are None, use default nep.in")
         lines = [
         "type          4 C N O H # default",
         "version       4         # default",

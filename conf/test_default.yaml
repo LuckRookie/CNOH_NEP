@@ -20,9 +20,9 @@ gpu_check:
 
 monitor_message:
   check_interval: 20
-  convergence_threshold: 1e-6
+  convergence_threshold: 0.005
   min_intervals: 10
-  check_time: 1000000
+  check_time: 500
 
 nep_cmd: "module load gpumd/4.2 && nep"
 

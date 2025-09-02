@@ -11,6 +11,8 @@ setup(
         "hydra-core",
         "omegaconf",
         "attrs==21.4.0",
+        "scikit-learn",
+        "matplotlib",
     ],
     package_data = {
         '':['*.yaml','*.csv','*.xyz','*.txt','*.ckpt']

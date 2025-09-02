@@ -1,6 +1,7 @@
 import os
 import time
 import subprocess
+from tkinter import W
 from tkinter.constants import FALSE
 import numpy as np
 from pathlib import Path
@@ -8,6 +9,12 @@ from threading import Thread, Lock
 import signal
 from abc import ABC, abstractmethod
 
+def write_monitor(filepath, content):
+    timestamp = time.time()
+    local_time = time.localtime(timestamp)
+    formatted_time = time.strftime("%Y-%m-%d %H:%M:%S", local_time)
+    with open(filepath, 'a') as f:
+        f.write(f'{formatted_time} {content} \n')
 
 def is_process_finished(pid: int):
     """
@@ -20,17 +27,9 @@ def is_process_finished(pid: int):
         bool: True表示进程已结束,False表示仍在运行
     """
     try:
-        os.kill(pid, 0)  # 发送信号0，不实际终止进程
-        print(f"进程 {pid} 存在")
-        
-        # 使用 ps 命令获取详细信息
-        result = os.popen(f"ps -p {pid} -o pid,stat,comm,%cpu,%mem,args").read()
-        print("进程信息:")
-        print(result)
+        os.kill(pid, 0)  # 发送信号0，不实际终止进程    
         return False
-        
     except OSError:
-        print(f"进程 {pid} 不存在")
         return True
 
 
@@ -77,17 +76,17 @@ def calculate_averages(file_path, interval=100, convergence_threshold=0.005, min
                         # 判断收敛性(至少需要min_intervals个间隔)
                         if len(averages) >= min_intervals:
                             recent_avgs = averages[-min_intervals:]
-                            max_diff = max(abs(recent_avgs[i]-recent_avgs[i-1]) 
-                                         for i in range(1, len(recent_avgs)))
+                            max_diff = max(abs(recent_avgs[i]-recent_avgs[i-1]) for i in range(1, len(recent_avgs)))
                             
-                            if max_diff < convergence_threshold:
+                            if float(max_diff) < convergence_threshold:
                                 converged = True
-                                print(f"收敛于行 {line_count}: 最近{min_intervals}个平均值变化 < {convergence_threshold}")
+                                line = f"收敛于行 {line_count}: 最近{min_intervals}个平均值变化 < {convergence_threshold}"
+                                write_monitor(file_path.parent / "monitor.out", line)
                                 break
-                            
-                        print(f"行 {start_idx+1}-{line_count}: 平均值 = {avg:.5f}")
+                
                 except ValueError:
-                    print(f"警告: 无法解析行 {line_count+1} 的第二个数据")
+                    line = f"警告: 无法解析行 {line_count+1} 的第二个数据"
+                    write_monitor(file_path.parent / "monitor.out", line)
     
     return averages, converged
 
@@ -120,7 +119,8 @@ class Monitor(ABC):
     def start(self):
         """启动监控"""
         if not Path(self.folder).exists():
-            print(f"错误：文件夹 {self.folder} 不存在")
+            line = f"错误：文件夹 {self.folder} 不存在"
+            write_monitor(Path(self.folder) / "monitor.out", line)
             return
         
         # 启动任务
@@ -128,8 +128,8 @@ class Monitor(ABC):
         
         # 启动监控
         self.monitor_condition()
-        
-        print("监控任务已完成")
+        line = "监控任务已完成"
+        write_monitor(Path(self.folder) / "monitor.out", line)
 
 
 class NEPMonitor(Monitor):
@@ -150,7 +150,7 @@ class NEPMonitor(Monitor):
         output_file = folder_path / "nep_output.log"
         error_file = folder_path / "nep_error.log"
         task_cmd = f"cd {folder_path} && {self.cmd} > {output_file} 2> {error_file}"
-        print(task_cmd)
+
         with self.lock:
             with open(output_file, 'w', encoding='utf-8') as out_f, open(error_file, 'w', encoding='utf-8') as err_f:
                 self.process = subprocess.Popen(
@@ -161,7 +161,8 @@ class NEPMonitor(Monitor):
                     stdout=out_f,
                     stderr=err_f
                 )
-        print(f"在 {self.folder} 中启动NEP (PID: {self.process.pid})")
+        line = f"在 {self.folder} 中启动NEP (PID: {self.process.pid})"
+        write_monitor(Path(self.folder) / "monitor.out", line)
     
     def stop_task(self):
         """终止NEP任务"""
@@ -169,7 +170,8 @@ class NEPMonitor(Monitor):
             if self.process and self.process.poll() is None:
                 # 终止整个进程组
                 os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
-                print(f"{self.folder} NEP任务已终止")
+                line = f"{self.folder} NEP任务已终止"
+                write_monitor(Path(self.folder) / "monitor.out", line)
             self.stop_flag = True
     
     def monitor_condition(self):
@@ -180,10 +182,12 @@ class NEPMonitor(Monitor):
             time.sleep(self.check_time)
             
             if is_process_finished(self.process.pid):
-                print(f"进程 {self.process.pid} 已结束")
+                line = f"进程 {self.process.pid} 已结束"
+                write_monitor(Path(self.folder) / "monitor.out", line)
                 self.stop_flag = True
             else:
-                print(f"进程 {self.process.pid} 仍在运行")
+                line = f"进程 {self.process.pid} 仍在运行"
+                write_monitor(Path(self.folder) / "monitor.out", line)
                 
                 if not loss_out.exists():
                     continue
@@ -196,6 +200,7 @@ class NEPMonitor(Monitor):
                 )
 
                 if is_converged:
-                    print(f"{self.folder} loss达到收敛,终止任务...")
+                    line = f"{self.folder} loss达到收敛,终止任务"
+                    write_monitor(Path(self.folder) / "monitor.out", line)    
                     self.stop_task()
                     self.stop_flag = True
