@@ -13,6 +13,7 @@ setup(
         "attrs==21.4.0",
         "scikit-learn",
         "matplotlib",
+        "psutil",
     ],
     package_data = {
         '':['*.yaml','*.csv','*.xyz','*.txt','*.ckpt']
