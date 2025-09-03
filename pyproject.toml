@@ -1,0 +1,16 @@
+[project]
+name = "cnoh-nep"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ase>=3.26.0",
+    "attrs==21.4.0",
+    "hydra-core>=1.3.2",
+    "numpy>=2.3.2",
+    "omegaconf>=2.3.0",
+]
+
+[project.scripts]
+cnohnep = "CNOH_NEP.main:app"
