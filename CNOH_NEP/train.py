@@ -1,14 +1,16 @@
 import os
 from pathlib import Path
-
+import attr
+from omegaconf import ListConfig
+from collections.abc import Iterable
 import hydra
 import omegaconf
+import itertools
 from ase.io import read, write
 
 from CNOH_NEP.common import CNOHNEP_PROJECT_ROOT
 from CNOH_NEP.filter.filter import ff_d_opt, filter_atoms
 from CNOH_NEP.filter.pca import ff_pca
-from CNOH_NEP.param_test import explode_config
 from CNOH_NEP.train.nep_train import (
     prep_nep_in,
     prep_test_data,
@@ -16,6 +18,92 @@ from CNOH_NEP.train.nep_train import (
     train_nep,
 )
 
+@attr.s
+class train_mess:
+    type = attr.ib(default="4 C N O H")
+    version = attr.ib(default="4")
+    cutoff = attr.ib(default="8 4")
+    n_max = attr.ib(default="4 4")
+    basis_size = attr.ib(default="8 8")
+    l_max = attr.ib(default="4 2 0")
+    neuron = attr.ib(default="30")
+    lambda_e = attr.ib(default="1.0")
+    lambda_f = attr.ib(default="1.0")
+    lambda_v = attr.ib(default="0.1")
+    batch = attr.ib(default="1000")
+    population = attr.ib(default="50")
+    generation = attr.ib(default="100000")
+
+def set_mass(list_mass):
+    if isinstance(list_mass, int):
+        return str(list_mass)
+    elif isinstance(list_mass, float):
+        return str(list_mass)
+    elif isinstance(list_mass, ListConfig):
+        if isinstance(list_mass[0], str):
+            return f"{len(list_mass)} "+"".join([mass+" " for mass in list_mass])
+        elif isinstance(list_mass[0], int) or isinstance(list_mass[0], float):
+            return "".join([str(mass)+" " for mass in list_mass])
+        else:
+            raise ValueError("list_mass must be int, float or list")
+    else:
+        raise ValueError("list_mass must be int, float or list")
+
+def explode_config(nepin):
+    """
+    拆解配置对象，生成所有可能的组合
+    
+    参数:
+        cfg: 配置对象，包含多个列表属性
+        
+    返回:
+        list: 所有可能的配置组合列表
+    """
+    # 获取所有属性
+    cfg_mess = train_mess()
+    for key in ["type", "version", "cutoff", "n_max", "basis_size", "l_max", "neuron", "lambda_e", "lambda_f", "lambda_v", "batch", "population", "generation"]:
+        setattr(cfg_mess, key, list(nepin[key]))
+    attributes = vars(cfg_mess)
+    # 找出所有长度大于1的列表属性
+    list_attributes = {}
+    for key, value in attributes.items():
+        # 检查是否为可迭代对象且长度大于1（排除字符串）
+        if (isinstance(value, Iterable) and 
+            not isinstance(value, str) and 
+            len(value) > 1):
+            list_attributes[key] = value
+    
+    # 如果没有需要拆解的属性，直接返回原始配置
+    if not list_attributes:
+        train_mass_one = train_mess()
+        for key, value in list_attributes.items():
+            setattr(train_mass_one, key, set_mass(value[0]))
+        return [train_mass_one]
+    
+    # 生成所有可能的组合
+    keys = list(list_attributes.keys())
+    value_lists = list(list_attributes.values())
+    combinations = list(itertools.product(*value_lists))
+    
+    # 为每个组合创建一个新的配置对象
+    all_train_mess = []
+    for combo in combinations:
+        # 创建配置对象的副本
+        train_mass_one = train_mess()
+        
+        # 复制所有属性
+        for attr_name, attr_value in attributes.items():
+            if attr_name in list_attributes:
+                # 对于需要拆解的属性，使用组合中的值
+                idx = keys.index(attr_name)
+                setattr(train_mass_one, attr_name, set_mass(combo[idx]))
+            else:
+                # 对于其他属性，直接复制
+                setattr(train_mass_one, attr_name, set_mass(attr_value[0]))
+        
+        all_train_mess.append(train_mass_one)
+    
+    return all_train_mess
 
 class act_train:
     def __init__(
@@ -88,15 +176,14 @@ class act_train:
         structures = read(f"{self.cfg.all_data}", index=":")  # 替换为你的文件名
         n_structures = len(structures)
 
-        num_list = self.cfg.num_list
         # 计算每份的大小
-        n_per_chunk = n_structures // num_list
-        remainder = n_structures % num_list
+        n_per_chunk = n_structures // self.max_iters
+        remainder = n_structures % self.max_iters
 
         # 分割结构列表
         chunks = []
         start = 0
-        for i in range(num_list):
+        for i in range(self.max_iters):
             end = start + n_per_chunk + (1 if i < remainder else 0)
             chunks.append(structures[start:end])
             start = end
@@ -108,6 +195,9 @@ class act_train:
         write(dir_path / f"data_{self.iter_step[0]}.xyz", chunks[self.iter_step[0]])
 
     def get_data_func_md(self):
+        pass
+
+    def filter_data(self):
         data_path = f"{self.work_path}/iter{self.iter_step[0]}_data/data_{self.iter_step[0]}.xyz"
         structs = read(data_path, index=":")
         if self.cfg.filter_func == "model_devi":
@@ -128,7 +218,7 @@ class act_train:
                 )
 
             atoms_list = read(
-                "/workplace/home/qiuzk/CNOH_NEP/test/test_param_test/test.xyz",
+                f"{self.work_path}/iter{self.iter_step[0]}_data/data_{self.iter_step[0]}.xyz",
                 index=":",
             )
             filtered_atoms = filter_atoms(atoms_list, model_paths, configs)
@@ -136,6 +226,10 @@ class act_train:
             pass
         elif self.cfg.filter_func == "max_volume":
             nep_file = f"{self.work_path}/iter0_train_000/nep.txt"
+            atoms_list = read(
+                f"{self.work_path}/iter{self.iter_step[0]}_data/data_{self.iter_step[0]}.xyz",
+                index=":",
+            )
             filtered_atoms = ff_d_opt(nep_file, atoms_list, write_xyz=True)
         elif self.cfg.filter_func == "pca":
             nep_file = f"{self.work_path}/iter0_train_000/nep.txt"
@@ -153,7 +247,7 @@ class act_train:
         )
         origin_data = self.cfg.train_data_path
         cat_cmd = f"cat {origin_data}"
-        for i in range(num_list):
+        for i in range(self.iter_step[0]):
             cat_cmd += f" {self.work_path}/iter{i}_data/data_filter{i}.xyz"
         cat_cmd += f" > {self.work_path}/train.xyz"
         os.system(cat_cmd)
@@ -166,8 +260,10 @@ class act_train:
         elif self.iter_step[1] == 1:
             if self.get_data_func == "data_list":
                 self.get_data_func_list()
+                self.filter_data()
             elif self.get_data_func == "data_md":
                 self.get_data_func_md()
+                self.filter_data()
             self.iter_step[1] += 1
         elif self.iter_step[1] == 2:
             self.filter_label()
@@ -177,7 +273,7 @@ class act_train:
             raise ValueError("iter_step[1] 只能是 0, 1, 2")
 
     def run(self):
-        while self.iter_step[0] < self.max_iters:
+        while self.iter_step[0] < self.max_iters or (self.iter_step[0] == self.max_iters and self.iter_step[1] == 0):
             self.step()
             if self.iter_step == [1, 1] and (
                 self.cfg.filter_func == "max_volume" or self.cfg.filter_func == "pca"

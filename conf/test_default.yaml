@@ -27,5 +27,4 @@ monitor_message:
 nep_cmd: "module load gpumd/4.2 && nep"
 
 train_data_path: "./train_data"
-
 test_data_path: "./test_data"
