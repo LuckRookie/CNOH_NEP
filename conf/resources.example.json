@@ -1,0 +1,10 @@
+{
+    "number_node": 1,
+    "group_size": 1,
+    "cpu_per_node": 56,
+    "gpu_per_node": 0,
+    "queue_name": "normal",
+    "source_list": ["/path/to/intel/oneapi/setvars.sh"],
+    "envs": {"PATH": "/path/to/vasp.6.3.0/bin:$PATH"},
+    "custom_flags": []
+}

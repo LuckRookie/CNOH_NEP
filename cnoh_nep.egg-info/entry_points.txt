@@ -1,2 +1,0 @@
-[console_scripts]
-cnohnep = CNOH_NEP.main:app

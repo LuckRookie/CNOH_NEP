@@ -1,0 +1,14 @@
+{
+    "batch_type": "LSF",
+    "context_type": "SSHContext",
+    "local_root": "./",
+    "remote_root": "/path/on/cluster/for/vasp/tasks",
+    "remote_profile": {
+        "hostname": "cluster.example.org",
+        "username": "your_user_name",
+        "port": 22,
+        "key_filename": "~/.ssh/id_rsa",
+        "look_for_keys": true,
+        "timeout": 120
+    }
+}

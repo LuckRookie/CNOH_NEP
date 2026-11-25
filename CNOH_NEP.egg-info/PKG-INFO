@@ -1,7 +1,0 @@
-Metadata-Version: 2.4
-Name: CNOH_NEP
-Version: 0.1
-Requires-Dist: ase
-Requires-Dist: PyNEP
-Requires-Dist: dpdispatcher
-Dynamic: requires-dist

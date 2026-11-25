@@ -1,0 +1,19 @@
+{
+    "name": "cluster",
+    "executor": "SSH",
+    "scheduler": "LSF",
+    "scheduler_envs": ["source /etc/profile"],
+    "numb_node": 1,
+    "numb_cpu_per_node": 56,
+    "machine_capacity": 10,
+    "group_size": 1,
+    "username": "your_user_name",
+    "host": "cluster.example.org",
+    "key_filename": "~/.ssh/id_rsa",
+    "port": 22,
+    "envs": ["VASP=\"/path/to/vasp.6.3.0/bin\"", "NCPU=56"],
+    "remote_root": "/path/on/cluster/for/vasp/tasks",
+    "queue": "normal",
+    "max_retry": -1,
+    "max_run_time": "24:00:00"
+}

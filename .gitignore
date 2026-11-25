@@ -1,1 +1,14 @@
 test/*
+.venv
+__pycache__/
+*.egg-info/
+
+# Local settings: credentials, host names and paths of your own machines.
+.env
+conf/machine.json
+conf/resources.json
+conf/monitor_machine.json
+
+# VASP pseudopotentials are licensed and must not be redistributed.
+conf/POTCAR/
+POTCAR*
